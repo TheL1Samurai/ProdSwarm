@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | ProdSwarm</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <div class="logo">
+                <span class="logo-icon">⬡</span>
+                Prod<span class="highlight">Swarm</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" style="padding-top: 120px; min-height: 80vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3rem;">
+            <h2>Project Dashboard</h2>
+            <button class="btn btn-primary" id="newProjectBtn">Create New Project +</button>
+        </div>
+
+        <div class="grid features-grid">
+            {% for project in projects %}
+            <div class="glass-card feature-card">
+                <h3>{{ project.name }}</h3>
+                <p style="margin-bottom: 1rem;">{{ project.description }}</p>
+                <div style="color: var(--text-secondary); font-size: 0.85rem;">
+                    Status: <span class="badge" style="margin-bottom: 0; padding: 0.2rem 0.6rem;">{{ project.project_status }}</span>
+                </div>
+                <a href="{{ url_for('project_workspace', project_id=project.id) }}" class="btn btn-outline" style="margin-top: 1.5rem; width: 100%; text-align: center;">Open Workspace</a>
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No projects found. Create one to get started!</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="newProjectModal" class="modal">
+        <div class="modal-content glass-panel">
+            <span class="close">&times;</span>
+            <h3 style="margin-bottom: 1.5rem;">Create New Project</h3>
+            <form action="{{ url_for('new_project') }}" method="POST">
+                <div class="form-group">
+                    <label>Project Name</label>
+                    <input type="text" name="name" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description" rows="3" required class="form-control"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Project</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const modal = document.getElementById("newProjectModal");
+        const btn = document.getElementById("newProjectBtn");
+        const span = document.getElementsByClassName("close")[0];
+
+        btn.onclick = function() { modal.style.display = "flex"; }
+        span.onclick = function() { modal.style.display = "none"; }
+        window.onclick = function(event) { if (event.target == modal) modal.style.display = "none"; }
+    </script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ project.name }} | Requirements Chat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body style="height: 100vh; overflow: hidden; display: flex; flex-direction: column;">
+    <nav class="navbar" style="position: relative;">
+        <div class="container nav-container">
+            <div class="logo">
+                <span class="logo-icon">⬡</span>
+                {{ project.name }} <span style="font-size: 0.9rem; color: var(--text-secondary); margin-left: 10px;">Requirements Phase</span>
+            </div>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+        </div>
+    </nav>
+
+    <div class="chat-workspace">
+        <!-- Chat Area -->
+        <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+                <div class="message system-msg">
+                    <strong>Requirements Bot:</strong> Hello! I'm your Systems Engineering Assistant. Let's brainstorm requirements for "{{ project.name }}". What are the primary goals or constraints?
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <textarea id="chatInput" placeholder="Type your requirement idea here..."></textarea>
+                <button class="btn btn-primary" id="sendBtn" style="height: 60px; line-height: 1;">Send</button>
+            </div>
+        </div>
+
+        <!-- Formalized Requirements Panel -->
+        <div class="requirements-panel glass-panel">
+            <h3 style="padding: 1.5rem; border-bottom: 1px solid var(--glass-border);">Formalized Requirements</h3>
+            <div class="req-list" id="reqList">
+                {% for req in requirements %}
+                <div class="req-card">
+                    <h4>{{ req.name }}</h4>
+                    <p>{{ req.description }}</p>
+                    <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ req.req_type }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const reqList = document.getElementById('reqList');
+        let messageHistory = [];
+
+        function appendMessage(role, content) {
+            const div = document.createElement('div');
+            div.className = `message ${role}-msg`;
+            
+            let htmlContent = `<strong>${role === 'user' ? 'You' : 'Requirements Bot'}:</strong> <p>${content}</p>`;
+            
+            if (role === 'system') {
+                htmlContent += `<button class="btn btn-outline formalize-btn" style="margin-top: 10px; font-size: 0.8rem; padding: 0.4rem 0.8rem;" onclick="formalizeRequirement(this, \`${content.replace(/`/g, '\\`')}\`)">Accept & Formalize</button>`;
+            }
+            
+            div.innerHTML = htmlContent;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            messageHistory.push({role: 'user', content: text});
+            chatInput.value = '';
+            
+            const btnOriginalText = sendBtn.innerText;
+            sendBtn.innerText = '...';
+            sendBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({messages: messageHistory})
+                });
+                const data = await response.json();
+                
+                appendMessage('system', data.response);
+                messageHistory.push({role: 'system', content: data.response});
+            } catch (err) {
+                console.error(err);
+                appendMessage('system', 'Error connecting to the agent.');
+            } finally {
+                sendBtn.innerText = btnOriginalText;
+                sendBtn.disabled = false;
+            }
+        }
+
+        async function formalizeRequirement(btn, text) {
+            btn.innerText = "Formalizing...";
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/project/{{ project.id }}/formalize_requirement', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text: text})
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    btn.innerText = "Formalized & Saved!";
+                    btn.classList.replace("btn-outline", "btn-primary");
+                    
+                    // Add to right panel
+                    const reqDiv = document.createElement('div');
+                    reqDiv.className = 'req-card';
+                    reqDiv.innerHTML = `
+                        <h4>${data.requirement.name}</h4>
+                        <p>${data.requirement.description}</p>
+                        <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">${data.requirement.type || 'Requirement'}</span>
+                        <div style="margin-top: 10px; font-size: 0.8rem; color: #10b981; font-weight: 600;">
+                            ✓ Auto-generated Test Case: ${data.test_case.name}
+                        </div>
+                    `;
+                    reqList.appendChild(reqDiv);
+                }
+            } catch (err) {
+                console.error(err);
+                btn.innerText = "Error";
+                btn.disabled = false;
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>

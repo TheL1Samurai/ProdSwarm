@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ project.name }} | Workspace</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Markdown library -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        .highlight-step {
+            color: var(--accent-primary);
+            font-weight: bold;
+            background: rgba(37, 99, 235, 0.1);
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+        }
+        
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--bg-darker);
+            width: 800px;
+            max-width: 95%;
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+        .editable-input, .editable-textarea {
+            width: 100%;
+            background: rgba(37, 99, 235, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 0.8rem;
+            border-radius: 8px;
+            font-family: var(--font-body);
+            margin-bottom: 1rem;
+        }
+        .editable-textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        .display-field {
+            margin-bottom: 1rem;
+        }
+        .req-card {
+            cursor: pointer;
+        }
+        .req-card:hover {
+            border-color: var(--accent-primary);
+        }
+        
+        .markdown-body p { margin-bottom: 0.5em; }
+        .markdown-body ul { margin-left: 1.5em; margin-bottom: 0.5em; }
+    </style>
+</head>
+<body style="height: 100vh; overflow: hidden; display: flex; flex-direction: column;">
+    <nav class="navbar" style="position: relative; padding: 1rem 0;">
+        <div class="container nav-container" style="display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 100%;">
+            <div class="logo">
+                <span class="logo-icon">⬡</span>
+                {{ project.name }} 
+            </div>
+            
+            <div class="lifecycle-graph" style="display: flex; align-items: center; gap: 1rem;">
+                <button class="btn btn-outline" onclick="changeStatus('demote')" style="padding: 0.2rem 0.6rem;">&lt;</button>
+                <div class="steps" style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+                    <span class="{% if project.project_status == 'Draft' %}highlight-step{% endif %}">Draft</span>
+                    <span>→</span>
+                    <span class="{% if project.project_status == 'Initial Design' %}highlight-step{% endif %}">Initial Design</span>
+                    <span>→</span>
+                    <span class="{% if project.project_status == 'Design Iteration' %}highlight-step{% endif %}">Design Iteration</span>
+                    <span>→</span>
+                    <span class="{% if project.project_status == 'Validation' %}highlight-step{% endif %}">Validation</span>
+                    <span>→</span>
+                    <span class="{% if project.project_status == 'Release' %}highlight-step{% endif %}">Release</span>
+                </div>
+                <button class="btn btn-primary" onclick="changeStatus('promote')" style="padding: 0.2rem 0.6rem;">&gt;</button>
+            </div>
+
+            <div style="display: flex; align-items: center;">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="workspace-main">
+        <div class="tabs-sidebar glass-panel">
+            <h3 style="padding: 1.5rem; border-bottom: 1px solid var(--glass-border);">Lifecycle Artifacts</h3>
+            <ul class="tab-list">
+                <!-- Chat is always available -->
+                <li class="tab-item active" onclick="switchTab('chatTab')">Chat & Brainstorm</li>
+                
+                {% if project.project_status == 'Draft' %}
+                <li class="tab-item" onclick="switchTab('reqTab')">Requirements ({{ requirements|length }})</li>
+                <li class="tab-item" onclick="switchTab('accTestTab')">Acceptance Tests ({{ acceptance_tests|length }})</li>
+                
+                {% elif project.project_status == 'Initial Design' %}
+                <li class="tab-item" onclick="switchTab('archTab')">System Architectures ({{ architectures|length }})</li>
+                <li class="tab-item" onclick="switchTab('sysTestTab')">System Tests ({{ system_tests|length }})</li>
+                
+                {% elif project.project_status == 'Design Iteration' %}
+                <li class="tab-item" onclick="switchTab('moduleTab')">System Modules ({{ modules|length }})</li>
+                <li class="tab-item" onclick="switchTab('cadTab')">CAD Models ({{ cad_models|length }})</li>
+                <li class="tab-item" onclick="switchTab('intTestTab')">Integration Tests ({{ integration_tests|length }})</li>
+                <li class="tab-item" onclick="switchTab('unitTestTab')">Unit Tests ({{ unit_tests|length }})</li>
+                
+                {% elif project.project_status in ['Validation', 'Release'] %}
+                <li class="tab-item" onclick="switchTab('simTab')">Simulations ({{ simulations|length }})</li>
+                <li class="tab-item" onclick="switchTab('valTab')">Validation Results</li>
+                {% endif %}
+            </ul>
+        </div>
+        
+        <div class="tab-content-area">
+            <!-- Chat is always available -->
+            <div id="chatTab" class="tab-content active">
+                <div class="chat-workspace" style="height: 100%; display: flex; flex-direction: column;">
+                    <div class="chat-messages" id="chatMessages" style="flex: 1; overflow-y: auto;">
+                        <div class="message system-msg">
+                            <strong>Engineering Assistant:</strong> Hello! I'm your Systems Engineering Assistant. Let's brainstorm requirements, test cases, or constraints for "{{ project.name }}". How can I help you today?
+                        </div>
+                    </div>
+                    <div class="chat-input-area" style="padding: 1.5rem; background: var(--bg-darker); border-top: 1px solid var(--glass-border); display: flex; gap: 1rem;">
+                        <textarea id="chatInput" placeholder="Type your ideas here..." style="flex: 1; padding: 1rem; border-radius: 8px; border: 1px solid var(--glass-border);"></textarea>
+                        <button class="btn btn-primary" id="sendBtn" style="height: 60px;">Send</button>
+                    </div>
+                </div>
+            </div>
+            
+            {% if project.project_status == 'Draft' %}
+            <div id="reqTab" class="tab-content" style="display: none; padding: 2rem; overflow-y: auto;">
+                <h2>Formalized Requirements</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for req in requirements %}
+                    <div class="req-card" 
+                         data-type="requirement" 
+                         data-id="{{ req.id }}" 
+                         data-f1="{{ req.name|e }}" 
+                         data-f2="{{ req.description|e }}" 
+                         data-f3="{{ req.req_type|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ req.name }}</h4>
+                        <p>{{ req.description }}</p>
+                        <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ req.req_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No requirements formalized yet. Use the Chat to brainstorm!</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div id="accTestTab" class="tab-content" style="display: none; padding: 2rem; overflow-y: auto;">
+                <h2>Acceptance Test Cases</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for test in acceptance_tests %}
+                    <div class="req-card" 
+                         data-type="acceptance_test" 
+                         data-id="{{ test.id }}" 
+                         data-f1="{{ test.name|e }}" 
+                         data-f2="{{ test.steps|e }}" 
+                         data-f3="{{ test.status|e }}"
+                         data-f4="{{ test.expected_results|e }}"
+                         data-f5="{{ test.acceptance_criteria|e }}"
+                         data-f6="{{ test.actual_results|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ test.name }}</h4>
+                        <p>{{ test.steps }}</p>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ test.status }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No acceptance tests generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if project.project_status == 'Initial Design' %}
+            <div id="archTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>System Architectures</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for arch in architectures %}
+                    <div class="req-card"
+                         data-type="architecture" 
+                         data-id="{{ arch.id }}" 
+                         data-f1="{{ arch.name|e }}" 
+                         data-f2="{{ arch.description|e }}" 
+                         data-f3="{{ arch.architecture_type|e }}"
+                         data-img="{{ arch.diagram_url|e if arch.diagram_url else '' }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ arch.name }}</h4>
+                        <p>{{ arch.description }}</p>
+                        <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ arch.architecture_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No architectures generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div id="sysTestTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>System Test Cases</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for test in system_tests %}
+                    <div class="req-card"
+                         data-type="system_test" 
+                         data-id="{{ test.id }}" 
+                         data-f1="{{ test.name|e }}" 
+                         data-f2="{{ test.steps|e }}" 
+                         data-f3="{{ test.test_type|e }}"
+                         data-f4="{{ test.expected_results|e }}"
+                         data-f5="{{ test.acceptance_criteria|e }}"
+                         data-f6="{{ test.actual_results|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ test.name }}</h4>
+                        <p>{{ test.steps }}</p>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ test.test_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No system tests generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if project.project_status == 'Design Iteration' %}
+            <div id="moduleTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>System Modules</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for mod in modules %}
+                    <div class="req-card"
+                         data-type="module" 
+                         data-id="{{ mod.id }}" 
+                         data-f1="{{ mod.name|e }}" 
+                         data-f2="{{ mod.description|e }}" 
+                         data-f3="{{ mod.module_type|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ mod.name }}</h4>
+                        <p>{{ mod.description }}</p>
+                        <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ mod.module_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No modules generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div id="cadTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>CAD Models</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for cad in cad_models %}
+                    <div class="req-card"
+                         data-type="cad_model" 
+                         data-id="{{ cad.id }}" 
+                         data-f1="{{ cad.name|e }}" 
+                         data-f2="{{ cad.description|e }}" 
+                         data-f3="{{ cad.file_format|e }}"
+                         data-code="{{ cad.pycatia_code|e if cad.pycatia_code else '' }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ cad.name }}</h4>
+                        <p>Format: {{ cad.file_format }} | Material: {{ cad.material }}</p>
+                        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.5rem;">{{ cad.description }}</p>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No CAD models generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div id="intTestTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>Integration Tests</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for test in integration_tests %}
+                    <div class="req-card"
+                         data-type="integration_test" 
+                         data-id="{{ test.id }}" 
+                         data-f1="{{ test.name|e }}" 
+                         data-f2="{{ test.steps|e }}" 
+                         data-f3="{{ test.test_type|e }}"
+                         data-f4="{{ test.expected_results|e }}"
+                         data-f5="{{ test.acceptance_criteria|e }}"
+                         data-f6="{{ test.actual_results|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ test.name }}</h4>
+                        <p>{{ test.steps }}</p>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ test.test_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No integration tests generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div id="unitTestTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>Unit Tests</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for test in unit_tests %}
+                    <div class="req-card"
+                         data-type="unit_test" 
+                         data-id="{{ test.id }}" 
+                         data-f1="{{ test.name|e }}" 
+                         data-f2="{{ test.steps|e }}" 
+                         data-f3="{{ test.test_type|e }}"
+                         data-f4="{{ test.expected_results|e }}"
+                         data-f5="{{ test.acceptance_criteria|e }}"
+                         data-f6="{{ test.actual_results|e }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ test.name }}</h4>
+                        <p>{{ test.steps }}</p>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ test.test_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No unit tests generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if project.project_status in ['Validation', 'Release'] %}
+            <div id="simTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>Simulations</h2>
+                <div class="grid features-grid" style="margin-top: 1.5rem;">
+                    {% for sim in simulations %}
+                    <div class="req-card"
+                         data-type="simulation" 
+                         data-id="{{ sim.id }}" 
+                         data-f1="{{ sim.name|e }}" 
+                         data-f2="{{ sim.description|e }}" 
+                         data-f3="{{ sim.sim_type|e }}"
+                         data-img="{{ sim.results_url|e if sim.results_url else '' }}"
+                         onclick="openModalFromElement(this)">
+                        <h4>{{ sim.name }}</h4>
+                        <p>{{ sim.description }}</p>
+                        <span class="badge" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">{{ sim.sim_type }}</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No simulations generated yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div id="valTab" class="tab-content" style="display:none; padding: 2rem; overflow-y: auto;">
+                <h2>Validation Results</h2>
+                <p style="color: var(--text-secondary); margin-top: 1.5rem;">Run simulations to generate validation reports.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Artifact Modal -->
+    <div class="modal-overlay" id="artifactModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Artifact Details</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            
+            <div id="modalDisplayMode">
+                <h4 id="displayField1" class="display-field" style="color: var(--text-primary);"></h4>
+                <p id="displayField2" class="display-field" style="color: var(--text-secondary);"></p>
+                <span id="displayField3" class="badge"></span>
+                <div id="plotlyContainer" style="display: none; width: 100%; height: 400px; margin-top: 1rem; border-radius: 8px; border: 1px solid var(--glass-border); overflow: hidden;"></div>
+                <img id="displayImage" src="" alt="Diagram Image" style="display: none; max-width: 100%; border-radius: 8px; margin-top: 1rem; border: 1px solid var(--glass-border);">
+                
+                <div id="codeBlockContainer" style="display: none; margin-top: 1rem; text-align: left;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <h5 style="color: var(--text-primary); font-size: 0.9rem; margin: 0;">PyCatia Script</h5>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="copyCode(this)">Copy Code</button>
+                            <button class="btn btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="downloadCode()">Download .py</button>
+                        </div>
+                    </div>
+                    <pre style="background: #050505; padding: 1rem; border-radius: 8px; overflow-x: auto; border: 1px solid #22c55e; box-shadow: inset 0 0 10px rgba(34,197,94,0.1);"><code id="displayCode" style="color: #4ade80; font-family: 'Courier New', Courier, monospace; font-size: 0.85rem; white-space: pre-wrap; font-weight: 600; text-shadow: 0 0 5px rgba(74,222,128,0.5);"></code></pre>
+                </div>
+
+                <div id="extraFieldsDisplay" style="display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--glass-border);">
+                    <h5 style="color: var(--text-primary); font-size: 0.9rem; margin-bottom: 0.2rem;">Acceptance Criteria</h5>
+                    <p id="displayField5" class="display-field" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.8rem;"></p>
+                    <h5 style="color: var(--text-primary); font-size: 0.9rem; margin-bottom: 0.2rem;">Expected Results</h5>
+                    <p id="displayField4" class="display-field" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.8rem;"></p>
+                    <h5 style="color: var(--text-primary); font-size: 0.9rem; margin-bottom: 0.2rem;">Actual Results</h5>
+                    <p id="displayField6" class="display-field" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.8rem;"></p>
+                </div>
+                <div style="margin-top: 1.5rem; text-align: right;">
+                    <button class="btn btn-outline" onclick="toggleEditMode(true)">Edit</button>
+                </div>
+            </div>
+
+            <div id="modalEditMode" style="display: none;">
+                <input type="hidden" id="editArtifactType">
+                <input type="hidden" id="editArtifactId">
+                <input type="text" id="editField1" class="editable-input" placeholder="Title">
+                <textarea id="editField2" class="editable-textarea" placeholder="Description/Steps"></textarea>
+                <input type="text" id="editField3" class="editable-input" placeholder="Type/Status">
+                
+                <div id="extraFieldsEdit" style="display: none; margin-top: 1rem;">
+                    <textarea id="editField5" class="editable-textarea" placeholder="Acceptance Criteria (Optional)" style="margin-bottom: 0.5rem;"></textarea>
+                    <textarea id="editField4" class="editable-textarea" placeholder="Expected Results (Optional)" style="margin-bottom: 0.5rem;"></textarea>
+                    <textarea id="editField6" class="editable-textarea" placeholder="Actual Results (Optional)"></textarea>
+                </div>
+
+                <div id="aiDebugContainer" style="display: none; margin-top: 1rem; border: 1px solid #eab308; padding: 1rem; border-radius: 8px; background: rgba(234, 179, 8, 0.05);">
+                    <h5 style="color: #eab308; font-size: 0.9rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        AI Script Debugger
+                    </h5>
+                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Paste the error message you received below, and the AI will rewrite the script to fix it.</p>
+                    <textarea id="cadErrorInput" class="editable-textarea" placeholder="Paste Error Message Here..." style="height: 100px; font-family: monospace; border-color: rgba(234, 179, 8, 0.3); margin-bottom: 0.5rem;"></textarea>
+                    <button class="btn btn-outline" style="color: #eab308; border-color: #eab308; width: 100%;" onclick="fixCadScript()">Fix with AI</button>
+                </div>
+                
+                <div style="margin-top: 1.5rem; text-align: right; display: flex; justify-content: space-between;">
+                    <button class="btn btn-outline" style="color: #ef4444; border-color: #ef4444;" onclick="deleteArtifact()">Delete</button>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-outline" onclick="toggleEditMode(false)">Cancel</button>
+                        <button class="btn btn-primary" onclick="saveArtifact()">Save Changes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Upload Modal for Validation Promotion -->
+    <div class="modal-overlay" id="uploadModal" style="z-index: 1500;">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 style="color: var(--text-primary);">Upload STL File</h3>
+                <button class="close-btn" onclick="document.getElementById('uploadModal').style.display='none';">&times;</button>
+            </div>
+            <p style="color: var(--text-secondary); margin-bottom: 1rem;">Please upload an STL file for the Thermal Validation phase.</p>
+            <input type="file" id="stlFileInput" accept=".stl" style="margin-bottom: 1rem; width: 100%; color: white;">
+            <div style="text-align: right; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button class="btn btn-outline" onclick="document.getElementById('uploadModal').style.display='none';">Cancel</button>
+                <button class="btn btn-primary" onclick="submitPromotionWithFile()">Promote</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="modal-overlay" id="loadingOverlay" style="z-index: 2000; flex-direction: column; color: white;">
+        <div style="font-size: 3rem; margin-bottom: 1rem; animation: spin 2s linear infinite;">⬡</div>
+        <h3 id="loadingText">Synthesizing Artifacts...</h3>
+        <p style="color: var(--text-secondary); margin-top: 0.5rem;">This may take a moment while the AI agents work.</p>
+    </div>
+    <style>
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+
+    <script>
+        window.updatedCadCodes = {};
+
+        // Status Change Logic
+        async function changeStatus(action) {
+            if (action === 'promote' && '{{ project.project_status }}' === 'Design Iteration') {
+                document.getElementById('uploadModal').style.display = 'flex';
+                return; // wait for user to submit file
+            }
+            executePromotion(action, null);
+        }
+
+        async function submitPromotionWithFile() {
+            const fileInput = document.getElementById('stlFileInput');
+            const file = fileInput.files[0];
+            if (!file) {
+                alert("Please select an STL file.");
+                return;
+            }
+            document.getElementById('uploadModal').style.display = 'none';
+            executePromotion('promote', file);
+        }
+
+        async function executePromotion(action, file) {
+            if (action === 'promote') {
+                document.getElementById('loadingOverlay').style.display = 'flex';
+                document.getElementById('loadingText').innerText = 'Synthesizing Next Phase...';
+            }
+            try {
+                let formData = new FormData();
+                formData.append('action', action);
+                if (file) {
+                    formData.append('file', file);
+                }
+
+                const response = await fetch('/api/project/{{ project.id }}/status', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (data.success) {
+                    location.reload(); 
+                } else {
+                    alert("Error: " + data.error);
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                }
+            } catch (err) {
+                console.error("Failed to change status", err);
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        }
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).style.display = 'flex';
+            event.target.classList.add('active');
+        }
+
+        // Modal Logic
+        function openModalFromElement(el) {
+            const type = el.getAttribute('data-type');
+            const id = el.getAttribute('data-id');
+            const f1 = el.getAttribute('data-f1');
+            const f2 = el.getAttribute('data-f2');
+            const f3 = el.getAttribute('data-f3');
+            const f4 = el.getAttribute('data-f4');
+            const f5 = el.getAttribute('data-f5');
+            const f6 = el.getAttribute('data-f6');
+            const img = el.getAttribute('data-img');
+            const code = el.getAttribute('data-code');
+            openModal(type, id, f1, f2, f3, f4, f5, f6, img, code);
+        }
+
+        function openModal(type, id, f1, f2, f3, f4, f5, f6, img, code) {
+            document.getElementById('artifactModal').style.display = 'flex';
+            
+            // Set Display values
+            document.getElementById('displayField1').innerText = f1 || '';
+            document.getElementById('displayField2').innerText = f2 || '';
+            document.getElementById('displayField3').innerText = f3 || '';
+            
+            const imgDisplay = document.getElementById('displayImage');
+            const plotlyContainer = document.getElementById('plotlyContainer');
+            
+            imgDisplay.style.display = 'none';
+            plotlyContainer.style.display = 'none';
+            
+            if (img && img !== 'None' && img.trim() !== '') {
+                if (img.endsWith('.json')) {
+                    plotlyContainer.style.display = 'block';
+                    plotlyContainer.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;">Loading graph...</div>';
+                    fetch(img)
+                        .then(res => res.json())
+                        .then(data => {
+                            plotlyContainer.innerHTML = '';
+                            
+                            const traces = [];
+                            if (data.HeatingTime && data.HeatingCurve) {
+                                traces.push({
+                                    x: data.HeatingTime, y: data.HeatingCurve,
+                                    mode: 'lines', name: 'Heating', line: {color: '#ef4444', width: 3}
+                                });
+                            }
+                            if (data.CoolingTime && data.CoolingCurve) {
+                                traces.push({
+                                    x: data.CoolingTime, y: data.CoolingCurve,
+                                    mode: 'lines', name: 'Cooling', line: {color: '#3b82f6', width: 3}
+                                });
+                            }
+                            
+                            const layout = {
+                                title: 'Thermal Analysis',
+                                xaxis: {title: 'Time (s)', gridcolor: '#e2e8f0'},
+                                yaxis: {title: 'Temperature (K)', gridcolor: '#e2e8f0'},
+                                paper_bgcolor: 'rgba(0,0,0,0)',
+                                plot_bgcolor: 'rgba(0,0,0,0)',
+                                font: {color: '#0f172a'},
+                                margin: {l: 50, r: 20, t: 40, b: 40}
+                            };
+                            
+                            Plotly.newPlot(plotlyContainer, traces, layout);
+                        })
+                        .catch(err => {
+                            plotlyContainer.innerHTML = '<div style="color:red;padding:1rem;">Error loading graph data.</div>';
+                            console.error(err);
+                        });
+                } else {
+                    imgDisplay.src = img;
+                    imgDisplay.style.display = 'block';
+                }
+            }
+            
+            const codeBlockContainer = document.getElementById('codeBlockContainer');
+            
+            let finalCode = code;
+            if (type === 'cad_model' && window.updatedCadCodes[id]) {
+                finalCode = window.updatedCadCodes[id];
+            }
+
+            if (finalCode && finalCode !== 'None' && finalCode.trim() !== '') {
+                document.getElementById('displayCode').innerText = finalCode;
+                codeBlockContainer.style.display = 'block';
+            } else {
+                codeBlockContainer.style.display = 'none';
+            }
+            
+            if (f4 !== null && f4 !== undefined) {
+                document.getElementById('extraFieldsDisplay').style.display = 'block';
+                document.getElementById('extraFieldsEdit').style.display = 'block';
+                document.getElementById('displayField4').innerText = f4 || 'None';
+                document.getElementById('displayField5').innerText = f5 || 'None';
+                document.getElementById('displayField6').innerText = f6 || 'None';
+                
+                document.getElementById('editField4').value = f4 || '';
+                document.getElementById('editField5').value = f5 || '';
+                document.getElementById('editField6').value = f6 || '';
+            } else {
+                document.getElementById('extraFieldsDisplay').style.display = 'none';
+                document.getElementById('extraFieldsEdit').style.display = 'none';
+            }
+
+            // Set Edit values
+            document.getElementById('editArtifactType').value = type;
+            document.getElementById('editArtifactId').value = id;
+            document.getElementById('editField1').value = f1 || '';
+            document.getElementById('editField2').value = f2 || '';
+            document.getElementById('editField3').value = f3 || '';
+
+            const aiDebugContainer = document.getElementById('aiDebugContainer');
+            if (type === 'cad_model' && code !== null && code !== undefined) {
+                aiDebugContainer.style.display = 'block';
+                document.getElementById('cadErrorInput').value = '';
+            } else {
+                aiDebugContainer.style.display = 'none';
+                document.getElementById('cadErrorInput').value = '';
+            }
+
+            toggleEditMode(false);
+        }
+
+        function closeModal() {
+            document.getElementById('artifactModal').style.display = 'none';
+        }
+        
+        function downloadCode() {
+            const code = document.getElementById('displayCode').innerText;
+            const title = document.getElementById('displayField1').innerText;
+            const blob = new Blob([code], { type: 'text/x-python' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = (title ? title.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'cad_script') + '.py';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+
+        async function copyCode(btn) {
+            const code = document.getElementById('displayCode').innerText;
+            try {
+                await navigator.clipboard.writeText(code);
+                const originalText = btn.innerText;
+                btn.innerText = "Copied!";
+                setTimeout(() => { btn.innerText = originalText; }, 2000);
+            } catch (err) {
+                console.error('Failed to copy: ', err);
+                alert("Failed to copy code to clipboard.");
+            }
+        }
+
+        function toggleEditMode(isEditing) {
+            if (isEditing) {
+                document.getElementById('modalDisplayMode').style.display = 'none';
+                document.getElementById('modalEditMode').style.display = 'block';
+            } else {
+                document.getElementById('modalDisplayMode').style.display = 'block';
+                document.getElementById('modalEditMode').style.display = 'none';
+            }
+        }
+
+        async function fixCadScript() {
+            const cadId = document.getElementById('editArtifactId').value;
+            const errorMsg = document.getElementById('cadErrorInput').value;
+            
+            if (!errorMsg.trim()) {
+                alert("Please paste an error message first.");
+                return;
+            }
+            
+            document.getElementById('artifactModal').style.display = 'none';
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            document.getElementById('loadingText').innerText = 'AI Debugging Script...';
+            
+            try {
+                const response = await fetch(`/api/cad/${cadId}/fix`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({error_message: errorMsg})
+                });
+                const data = await response.json();
+                if (data.success) {
+                    window.updatedCadCodes[cadId] = data.new_code;
+                    document.getElementById('displayCode').innerText = data.new_code;
+                    document.getElementById('cadErrorInput').value = '';
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    document.getElementById('artifactModal').style.display = 'flex';
+                    toggleEditMode(false);
+                } else {
+                    alert("Error fixing script: " + data.error);
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    document.getElementById('artifactModal').style.display = 'flex';
+                }
+            } catch(e) {
+                console.error(e);
+                alert("Network error.");
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        }
+
+        async function saveArtifact() {
+            const type = document.getElementById('editArtifactType').value;
+            const id = document.getElementById('editArtifactId').value;
+            
+            const payload = {};
+            const val1 = document.getElementById('editField1').value;
+            const val2 = document.getElementById('editField2').value;
+            const val3 = document.getElementById('editField3').value;
+            const val4 = document.getElementById('editField4').value;
+            const val5 = document.getElementById('editField5').value;
+            const val6 = document.getElementById('editField6').value;
+            
+            payload.name = val1;
+            
+            switch (type) {
+                case 'requirement':
+                    payload.description = val2; payload.req_type = val3; break;
+                case 'acceptance_test':
+                case 'system_test':
+                case 'integration_test':
+                case 'unit_test':
+                    payload.steps = val2; 
+                    if (type === 'acceptance_test') payload.status = val3;
+                    else payload.test_type = val3; 
+                    payload.expected_results = val4;
+                    payload.acceptance_criteria = val5;
+                    payload.actual_results = val6;
+                    break;
+                case 'architecture':
+                    payload.description = val2; payload.architecture_type = val3; break;
+                case 'module':
+                    payload.description = val2; payload.module_type = val3; break;
+                case 'cad_model':
+                    payload.description = val2; 
+                    payload.file_format = val3; 
+                    break;
+                case 'simulation':
+                    payload.description = val2; payload.sim_type = val3; break;
+            }
+
+            try {
+                const response = await fetch(`/api/artifact/${type}/${id}/edit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (data.success) {
+                    location.reload(); // Quick way to show changes
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        async function deleteArtifact() {
+            if (!confirm("Are you sure you want to delete this artifact?")) return;
+            
+            const type = document.getElementById('editArtifactType').value;
+            const id = document.getElementById('editArtifactId').value;
+            
+            try {
+                const response = await fetch(`/api/artifact/${type}/${id}/delete`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                if (data.success) {
+                    location.reload(); 
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        // Chat logic (always available)
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        let messageHistory = [];
+
+        function appendMessage(role, content) {
+            const div = document.createElement('div');
+            div.className = `message ${role}-msg markdown-body`;
+            
+            // Parse Markdown for system messages, leave user messages as plain text
+            const displayContent = role === 'system' ? marked.parse(content) : `<p>${content}</p>`;
+            
+            let htmlContent = `<strong>${role === 'user' ? 'You' : 'Engineering Assistant'}:</strong> <div style="margin-top: 0.5rem;">${displayContent}</div>`;
+            div.innerHTML = htmlContent;
+            
+            // Add formalize button in all phases (except Release)
+            {% if project.project_status != 'Release' %}
+            if (role === 'system') {
+                const wrapper = document.createElement('div');
+                wrapper.style.cssText = 'margin-top: 10px; display: flex; align-items: center; gap: 0.5rem;';
+                
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-outline formalize-btn';
+                btn.style.cssText = 'font-size: 0.8rem; padding: 0.4rem 0.8rem;';
+                btn.innerText = 'Accept & Formalize';
+                btn.onclick = function() { formalizeArtifact(this, content); };
+                
+                wrapper.appendChild(btn);
+                div.appendChild(wrapper);
+            }
+            {% endif %}
+            
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            messageHistory.push({role: 'user', content: text});
+            chatInput.value = '';
+            
+            const btnOriginalText = sendBtn.innerText;
+            sendBtn.innerText = '...';
+            sendBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({messages: messageHistory, project_id: {{ project.id }} })
+                });
+                const data = await response.json();
+                
+                appendMessage('system', data.response);
+                messageHistory.push({role: 'system', content: data.response});
+            } catch (err) {
+                console.error(err);
+            } finally {
+                sendBtn.innerText = btnOriginalText;
+                sendBtn.disabled = false;
+            }
+        }
+
+        // Generic Formalize logic based on phase
+        async function formalizeArtifact(btnElement, text, quantity = 1) {
+            const originalText = btnElement.innerText;
+            btnElement.innerText = "Formalizing...";
+            btnElement.disabled = true;
+            
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            document.getElementById('loadingText').innerText = `Formalizing ${quantity} Artifact(s)...`;
+
+            try {
+                const response = await fetch('/api/project/{{ project.id }}/formalize', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text: text, quantity: quantity})
+                });
+                const data = await response.json();
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert("Error formalizing: " + (data.error || "Unknown error"));
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    btnElement.innerText = originalText;
+                    btnElement.disabled = false;
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loadingOverlay').style.display = 'none';
+                btnElement.innerText = originalText;
+                btnElement.disabled = false;
+            }
+        }
+
+        if (sendBtn) {
+            sendBtn.addEventListener('click', sendMessage);
+            chatInput.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

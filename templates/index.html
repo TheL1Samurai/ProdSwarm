@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProdSwarm | MBSE-based Multi-Agent AI Engineering</title>
+    <meta name="description" content="ProdSwarm is an MBSE-based multi-agent AI engineering platform where specialized AI agents collaborate across the product development lifecycle.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <nav class="navbar">
+        <div class="container nav-container">
+            <div class="logo">
+                <span class="logo-icon">⬡</span>
+                Prod<span class="highlight">Swarm</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="#platform">Platform</a></li>
+                <li><a href="#agents">Agents</a></li>
+                <li><a href="#benefits">Benefits</a></li>
+            </ul>
+            <a href="#demo" class="btn btn-outline">Request Demo</a>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="container hero-container">
+            <div class="hero-content">
+                <div class="badge">The Future of Systems Engineering</div>
+                <h1 class="hero-title">The Ultimate End-to-End <br><span class="gradient-text">Engineering Workforce</span></h1>
+                <p class="hero-subtitle">ProdSwarm mirrors the Systems Engineering V-Model. Specialized AI agents collaborate seamlessly across Requirements, Architecture, CAD, and Simulation, all synchronized through a shared MBSE digital thread.</p>
+                <div class="hero-cta">
+                    <a href="#agents" class="btn btn-primary">Start Engineering <span class="arrow">→</span></a>
+                    <a href="#platform" class="btn btn-secondary">Watch How It Works</a>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="glass-panel main-panel">
+                    <div class="panel-header">
+                        <div class="dot dot-red"></div>
+                        <div class="dot dot-yellow"></div>
+                        <div class="dot dot-green"></div>
+                        <span>Digital Thread Sync</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="agent-node node-req">
+                            <span class="icon">📝</span> Requirements Agent
+                        </div>
+                        <div class="connector"></div>
+                        <div class="agent-node node-arch">
+                            <span class="icon">🏗️</span> Architecture Agent
+                        </div>
+                        <div class="connector"></div>
+                        <div class="agent-node node-cad">
+                            <span class="icon">📐</span> CAD Agent
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <section id="agents" class="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>A Hive of Specialized Intelligence</h2>
+                <p>Move beyond monolithic agents. ProdSwarm deploys specialized experts for every engineering domain.</p>
+            </div>
+            <div class="grid features-grid">
+                <div class="feature-card glass-card">
+                    <div class="feature-icon icon-blue">📋</div>
+                    <h3>Requirements Engineering</h3>
+                    <p>Analyzes stakeholder needs, traces compliance, and auto-generates formal requirements specifications.</p>
+                </div>
+                <div class="feature-card glass-card">
+                    <div class="feature-icon icon-purple">⚙️</div>
+                    <h3>System Architecture</h3>
+                    <p>Designs logical and physical architectures, allocating requirements to components flawlessly.</p>
+                </div>
+                <div class="feature-card glass-card">
+                    <div class="feature-icon icon-orange">🎨</div>
+                    <h3>CAD & Design</h3>
+                    <p>Translates architecture into 3D models and manufacturing-ready schematics with precision.</p>
+                </div>
+                <div class="feature-card glass-card">
+                    <div class="feature-icon icon-green">📊</div>
+                    <h3>Simulation & Testing</h3>
+                    <p>Validates designs against requirements using integrated physics and system dynamics engines.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="platform" class="v-model-section">
+        <div class="container">
+            <div class="v-model-container glass-card">
+                <div class="v-model-content">
+                    <h2>Powered by the <span class="highlight">MBSE Digital Thread</span></h2>
+                    <p>ProdSwarm ensures single-source-of-truth continuity across the entire V-Model. Changes in requirements instantly flag impacts in CAD and Simulation, reducing design errors and accelerating development.</p>
+                    <ul class="benefit-list">
+                        <li><span class="check">✓</span> Parallel Engineering Activities</li>
+                        <li><span class="check">✓</span> Automated Traceability</li>
+                        <li><span class="check">✓</span> Rapid Design Iteration</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container footer-container">
+            <div class="footer-brand">
+                <div class="logo">
+                    <span class="logo-icon">⬡</span>
+                    Prod<span class="highlight">Swarm</span>
+                </div>
+                <p>Accelerating product development with AI.</p>
+            </div>
+            <div class="footer-links">
+                <p>&copy; 2026 ProdSwarm. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
